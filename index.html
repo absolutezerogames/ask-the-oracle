@@ -4,6 +4,24 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Ask the Oracle</title>
+<script>
+  // Register Cross-Origin Isolation service worker (required for Ren'Py WASM on GitHub Pages)
+  if (!window.crossOriginIsolated && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('coi-serviceworker.js').then(
+      function(reg) {
+        // If this is the first install, reload so the SW can intercept requests
+        if (reg.installing) {
+          reg.installing.addEventListener('statechange', function() {
+            if (this.state === 'activated') {
+              window.location.reload();
+            }
+          });
+        }
+      },
+      function(err) { console.warn('COI SW registration failed:', err); }
+    );
+  }
+</script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cinzel:wght@400;600;700&display=swap');
 
