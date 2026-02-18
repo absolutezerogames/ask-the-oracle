@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en-us">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <title>Career Advice - Ask the Oracle</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    html {
+      background: #0a0a12;
+      font-family: sans-serif;
+    }
+    body, html {
+      overscroll-behavior: none;
+      margin: 0;
+      padding: 0;
+    }
+    #canvas, #overlayDiv {
+      position: absolute;
+      top: 0px;
+      left: 0px;
+      width: 100%;
+      height: 100%;
+      border: 0 none;
+    }
+    #canvas {
+      background: #0a0a12;
+    }
+    .visible {
+      visibility: visible;
+      opacity: 1.0;
+      transition: opacity .1s linear;
+    }
+    .hidden {
+      visibility: hidden;
+      opacity: 0;
+      transition: visibility 0s .25s, opacity .25s linear;
+    }
+    #statusDiv, #inputDiv {
+      background: rgba(0, 0, 0, 0.75);
+      width: 50%;
+      margin: auto;
+      min-width: 340px;
+      padding: 10px;
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      border-radius: 0 0 5px 5px;
+    }
+    #statusTextDiv {
+      overflow: auto;
+      max-height: 40vh;
+      color: #ccc;
+      font-size: 14px;
+    }
+    #statusProgress {
+      display: none;
+      width: 100%;
+    }
+    #inputDiv {
+      width: 65%;
+      padding-left: 10px;
+      padding-right: 20px;
+    }
+    #inputPrompt {
+      color: #eee;
+      font-size: 150%;
+      margin-bottom: 1em;
+      margin-top: 1em;
+    }
+    #inputText {
+      width: 100%;
+      font-size: 175%;
+      padding: 5px;
+      background: inherit;
+      color: #eee;
+    }
+    #inputText:focus {
+      color: #ffffff;
+    }
+    #ContextContainer {
+      position: absolute;
+      left: 0px;
+      top: 0px;
+      color: white;
+      /* Hidden when embedded in iframe - parent game has Return to Menu */
+      display: none;
+    }
+    #presplash {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0a0a12;
+      z-index: 100;
+    }
+    #presplash img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    /* Animated loading bar at the bottom */
+    #presplash-bar-container {
+      position: absolute;
+      bottom: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 300px;
+      height: 6px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 3px;
+      overflow: hidden;
+      z-index: 101;
+    }
+    #presplash-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #D4A830, #FFE8B0, #D4A830);
+      border-radius: 3px;
+      animation: loading-fill 12s ease-out forwards;
+    }
+    @keyframes loading-fill {
+      0% { width: 0%; }
+      20% { width: 35%; }
+      50% { width: 60%; }
+      80% { width: 85%; }
+      100% { width: 95%; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex=-1></canvas>
+  <div id="overlayDiv"></div>
+
+  <!-- Custom loading screen -->
+  <div id="presplash">
+    <img src="loading-screen.png" alt="Loading Career Advice...">
+    <div id="presplash-bar-container">
+      <div id="presplash-bar"></div>
+    </div>
+  </div>
+
+  <div id="ContextContainer">
+    <a id="ContextButton">&#8801;</a><br />
+    <div id="ContextMenu" style="display: none;">
+      <input id="ID_SavegamesImport" type="file" onchange="onSavegamesImport(this)" accept="application/zip" style="display:none">
+      <a href="javascript:document.getElementById('ID_SavegamesImport').click();">Import Saves</a>
+      <a href="javascript:onSavegamesExport();">Export Saves</a>
+      <a href="javascript:FSDownload('/log.txt', 'text/plain');">Download Log</a>
+    </div>
+  </div>
+
+  <div id="statusDiv" class="hidden">
+    <div id="statusTextDiv"></div>
+    <progress id="statusProgress" value="0" max="100"></progress>
+  </div>
+
+  <div id="inputDiv" class="hidden">
+    <form id="inputForm">
+      <div id="inputPrompt"></div>
+      <input id="inputText" type="text">
+    </form>
+  </div>
+
+  <script>
+    // The URL to game.zip, relative to the URL of this file.
+    window.gameZipURL = 'game.zip';
+
+    // Hide presplash once the canvas starts rendering
+    var presplashHidden = false;
+    function hidePresplash() {
+      if (presplashHidden) return;
+      presplashHidden = true;
+      var ps = document.getElementById('presplash');
+      if (ps) ps.style.display = 'none';
+    }
+    // Hide after Ren'Py starts rendering (watch for canvas changes)
+    var checkCanvas = setInterval(function() {
+      var c = document.getElementById('canvas');
+      if (c && c.width > 1 && c.height > 1) {
+        setTimeout(hidePresplash, 500);
+        clearInterval(checkCanvas);
+      }
+    }, 200);
+    // Fallback: hide after 15 seconds regardless
+    setTimeout(hidePresplash, 15000);
+
+    // Do NOT register service worker in iframe (causes issues)
+    // Service worker registration removed intentionally.
+  </script>
+  <script src="renpy-pre.js"></script>
+  <script async type="text/javascript" src="renpy.js"></script>
+</body>
+</html>

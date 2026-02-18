@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ask the Oracle</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cinzel:wght@400;600;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    font-family: 'Cinzel', serif;
+    user-select: none;
+    cursor: url('cursors/cursor-arrow.png') 4 2, default;
+  }
+
+  /* ── Custom Cursors ── */
+  button, .menu-hitbox, #start-btn-zone, .vn-choice-btn, .return-btn,
+  [role="button"], a, #vn-dialogue-box {
+    cursor: url('cursors/cursor-pointer.png') 14 4, pointer !important;
+  }
+  body.loading {
+    cursor: url('cursors/cursor-wait.png') 19 19, wait !important;
+  }
+
+  /* ── Game Container ── */
+  #game {
+    width: 100vw;
+    height: 100vh;
+    position: relative;
+  }
+
+  /* ── Screens ── */
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    z-index: 1;
+  }
+  .screen.active { display: block; }
+
+  /* ── Video ── */
+  .game-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+  }
+
+  /* ── Fade overlay ── */
+  #fade-overlay {
+    position: fixed;
+    inset: 0;
+    background: #000;
+    z-index: 1000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+  }
+  #fade-overlay.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  /* ══════════════════════════════════
+     SCREEN 0: INITIALIZE
+     ══════════════════════════════════ */
+  #screen-init {
+    background: #000;
+  }
+  #screen-init.active {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #init-btn {
+    background: transparent;
+    border: 2px solid rgba(255, 255, 255, 0.7);
+    border-radius: 8px;
+    color: rgba(255, 255, 255, 0.85);
+    font-family: 'Cinzel', serif;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    padding: 18px 60px;
+    transition: all 0.3s ease;
+    text-transform: uppercase;
+  }
+  #init-btn:hover {
+    border-color: #fff;
+    color: #fff;
+    box-shadow: 0 0 25px rgba(255, 255, 255, 0.15);
+  }
+  #init-btn:active {
+    transform: scale(0.97);
+  }
+
+  /* ── Overlay container ── */
+  .video-overlay {
+    position: absolute;
+    z-index: 10;
+  }
+
+  /* ══════════════════════════════════
+     START MENU — clickable START zone
+     Positioned over "START" text in 1920x1088 video
+     ══════════════════════════════════ */
+  #start-btn-zone {
+    position: absolute;
+    top: 72%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 30%;
+    height: 10%;
+    border-radius: 8px;
+    /* background: rgba(255,0,0,0.25); */
+  }
+  #start-btn-zone:hover {
+    box-shadow: 0 0 40px rgba(255, 120, 20, 0.3), inset 0 0 30px rgba(255, 120, 20, 0.1);
+  }
+
+  /* ══════════════════════════════════
+     MAIN MENU — invisible hitboxes over video buttons
+     Positioned over buttons in 1280x720 video
+     ══════════════════════════════════ */
+  .menu-hitbox {
+    position: absolute;
+    z-index: 20;
+    border-radius: 4px;
+    transition: box-shadow 0.25s, background 0.25s;
+    /* background: rgba(255, 0, 0, 0.2); */
+  }
+  .menu-hitbox:hover {
+    box-shadow: 0 0 25px rgba(255, 140, 30, 0.45), inset 0 0 15px rgba(255, 140, 30, 0.12);
+    background: rgba(255, 170, 50, 0.08);
+  }
+  .menu-hitbox:active {
+    background: rgba(255, 170, 50, 0.18);
+  }
+
+  /* Row 1 */
+  #hit-character-builds { top: 84%;   left: 26%;   width: 16%;   height: 5.5%; }
+  #hit-pc-components    { top: 84%;   left: 42.5%; width: 16%;   height: 5.5%; }
+  #hit-career-advice    { top: 84%;   left: 59%;   width: 14.5%; height: 5.5%; }
+  /* Row 2 */
+  #hit-music            { top: 90.5%; left: 26%;   width: 16%;   height: 5.5%; }
+  #hit-tech-support     { top: 90.5%; left: 42.5%; width: 16%;   height: 5.5%; }
+  #hit-fashion          { top: 90.5%; left: 59%;   width: 14.5%; height: 5.5%; }
+
+  /* ══════════════════════════════════
+     SEGMENT LOADING SCREEN
+     ══════════════════════════════════ */
+  #segment-loading {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    background: #000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.8s ease;
+  }
+  #segment-loading.active {
+    display: flex;
+  }
+  #segment-loading.fade-out {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #segment-loading img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  #segment-loading-bar-container {
+    position: absolute;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 300px;
+    height: 6px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  #segment-loading-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #D4A830, #FFE8B0, #D4A830);
+    border-radius: 3px;
+    transition: width 0.3s ease;
+  }
+
+  /* ══════════════════════════════════
+     RETURN TO MENU BUTTON (shared)
+     ══════════════════════════════════ */
+  .return-btn {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    z-index: 50;
+    background: linear-gradient(180deg, rgba(80, 50, 20, 0.88) 0%, rgba(40, 20, 8, 0.92) 100%);
+    border: 2px solid #8B6914;
+    border-radius: 6px;
+    color: #E8D5A8;
+    font-family: 'Cinzel', serif;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 18px;
+    cursor: pointer;
+    transition: all 0.25s;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+    letter-spacing: 0.5px;
+    backdrop-filter: blur(4px);
+  }
+  .return-btn:hover {
+    border-color: #D4A830;
+    color: #FFE8B0;
+    box-shadow: 0 0 18px rgba(255, 140, 30, 0.35);
+    transform: scale(1.05);
+  }
+
+  /* ══════════════════════════════════
+     VISUAL NOVEL — Ren'Py Web Embed
+     ══════════════════════════════════ */
+  #screen-vn {
+    background: #0a0a12;
+  }
+  #vn-loading-screen {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    background: #0a0a12;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.8s ease;
+  }
+  #vn-loading-screen.fade-out {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #vn-loading-screen img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  #vn-loading-bar-container {
+    position: absolute;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 300px;
+    height: 6px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  #vn-loading-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #D4A830, #FFE8B0, #D4A830);
+    border-radius: 3px;
+    transition: width 0.3s ease;
+  }
+  #renpy-iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+    background: #0a0a12;
+  }
+  #vn-return-btn {
+    z-index: 100;
+  }
+
+  /* ══════════════════════════════════
+     LOADING SCREEN (initial)
+     ══════════════════════════════════ */
+  #loading-screen {
+    position: fixed;
+    inset: 0;
+    background: #0a0a12;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+  }
+  #loading-title {
+    font-family: 'Cinzel Decorative', cursive;
+    font-size: 28px;
+    color: #D4A830;
+    margin-bottom: 30px;
+    text-shadow: 0 0 20px rgba(212, 168, 48, 0.4);
+  }
+  .loading-spinner {
+    width: 50px;
+    height: 50px;
+    border: 3px solid rgba(139, 105, 20, 0.2);
+    border-top: 3px solid #D4A830;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #loading-status {
+    font-family: 'Cinzel', serif;
+    font-size: 14px;
+    color: rgba(232, 213, 168, 0.6);
+    margin-top: 20px;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 768px) {
+    .return-btn { font-size: 11px; padding: 6px 12px; top: 10px; right: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="fade-overlay"></div>
+
+<div id="loading-screen">
+  <div id="loading-title">Ask the Oracle</div>
+  <div class="loading-spinner"></div>
+  <div id="loading-status">Loading...</div>
+</div>
+
+<div id="game">
+
+  <!-- Menu background music -->
+  <audio id="menu-music" preload="auto" loop>
+    <source src="audio/MENU_MUSIC.mp3" type="audio/mpeg">
+  </audio>
+
+  <!-- Screen 0: Initialize -->
+  <div id="screen-init" class="screen active">
+    <button id="init-btn">Initialize</button>
+  </div>
+
+  <!-- Screen 1: Logo -->
+  <div id="screen-logo" class="screen">
+    <video id="video-logo" class="game-video" preload="auto" playsinline>
+      <source src="videos/00_LOGO.mp4" type="video/mp4">
+    </video>
+  </div>
+
+  <!-- Screen 2: Start Menu -->
+  <div id="screen-start" class="screen">
+    <video id="video-start" class="game-video" preload="auto" loop playsinline muted>
+      <source src="videos/01_MENU.mp4" type="video/mp4">
+    </video>
+    <div id="start-overlay" class="video-overlay">
+      <div id="start-btn-zone" role="button" aria-label="Start Game"></div>
+    </div>
+  </div>
+
+  <!-- Screen 3: Main Menu -->
+  <div id="screen-main" class="screen">
+    <video id="video-main" class="game-video" preload="auto" loop playsinline>
+      <source src="videos/02_MAIN_MENU.mp4" type="video/mp4">
+    </video>
+    <div id="main-overlay" class="video-overlay">
+      <div class="menu-hitbox" id="hit-character-builds" data-segment="character-builds" role="button" aria-label="Character Builds"></div>
+      <div class="menu-hitbox" id="hit-pc-components"    data-segment="pc-components"    role="button" aria-label="PC Components"></div>
+      <div class="menu-hitbox" id="hit-career-advice"    data-segment="career-advice"    role="button" aria-label="Career Advice"></div>
+      <div class="menu-hitbox" id="hit-music"            data-segment="music"            role="button" aria-label="Music"></div>
+      <div class="menu-hitbox" id="hit-tech-support"     data-segment="tech-support"     role="button" aria-label="Tech Support"></div>
+      <div class="menu-hitbox" id="hit-fashion"          data-segment="fashion"          role="button" aria-label="Fashion"></div>
+    </div>
+  </div>
+
+  <!-- Screen 4: Video Segment -->
+  <div id="screen-segment" class="screen">
+    <video id="video-segment" class="game-video" preload="auto" playsinline>
+      <source id="segment-source" src="" type="video/mp4">
+    </video>
+    <div id="segment-loading">
+      <img id="segment-loading-img" src="" alt="Loading...">
+      <div id="segment-loading-bar-container">
+        <div id="segment-loading-bar"></div>
+      </div>
+    </div>
+    <button id="return-to-menu-btn" class="return-btn">⬅ Return to Menu</button>
+  </div>
+
+  <!-- Screen 5: Visual Novel (Ren'Py Web Embed) -->
+  <div id="screen-vn" class="screen">
+    <iframe id="renpy-iframe" src="" allow="autoplay"></iframe>
+    <div id="vn-loading-screen">
+      <img src="career-advice/loading-screen.png" alt="Loading...">
+      <div id="vn-loading-bar-container">
+        <div id="vn-loading-bar"></div>
+      </div>
+    </div>
+    <button id="vn-return-btn" class="return-btn">⬅ Return to Menu</button>
+  </div>
+
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+//  ASK THE ORACLE — Game Engine v3
+// ══════════════════════════════════════════════
+
+const GameState = {
+  LOADING: 'loading',
+  INIT: 'init',
+  LOGO: 'logo',
+  START: 'start',
+  MAIN_MENU: 'main_menu',
+  SEGMENT: 'segment',
+  VISUAL_NOVEL: 'visual_novel'
+};
+
+const SEGMENT_VIDEOS = {
+  'character-builds': 'videos/03_CHARACTER_BUILDS.mp4',
+  'pc-components':    'videos/04_PC_COMPONENTS.mp4',
+  'music':            'videos/05_MUSIC.mp4',
+  'tech-support':     'videos/06_TECH_SUPPORT.mp4',
+  'fashion':          'videos/07_FASHION.mp4'
+};
+
+// Loading screens for segments (add more as needed)
+const SEGMENT_LOADING_SCREENS = {
+  'music': 'videos/loading-music.jpg'
+};
+
+const VIDEO_ASPECTS = {
+  start: 1920 / 1088,
+  main:  1280 / 720
+};
+
+// ══════════════════════════════════
+//  DOM REFERENCES
+// ══════════════════════════════════
+
+let currentState = GameState.LOADING;
+
+const fadeOverlay    = document.getElementById('fade-overlay');
+const loadingScreen  = document.getElementById('loading-screen');
+const menuMusic      = document.getElementById('menu-music');
+
+const screens = {
+  init:    document.getElementById('screen-init'),
+  logo:    document.getElementById('screen-logo'),
+  start:   document.getElementById('screen-start'),
+  main:    document.getElementById('screen-main'),
+  segment: document.getElementById('screen-segment'),
+  vn:      document.getElementById('screen-vn')
+};
+
+const videos = {
+  logo:    document.getElementById('video-logo'),
+  start:   document.getElementById('video-start'),
+  main:    document.getElementById('video-main'),
+  segment: document.getElementById('video-segment')
+};
+
+// ══════════════════════════════════
+//  OVERLAY ALIGNMENT (letterbox-aware)
+// ══════════════════════════════════
+
+function updateOverlay(videoEl, overlayEl, aspect) {
+  const cw = videoEl.clientWidth, ch = videoEl.clientHeight;
+  let rw, rh, ox, oy;
+  if (cw / ch > aspect) {
+    rh = ch; rw = ch * aspect; ox = (cw - rw) / 2; oy = 0;
+  } else {
+    rw = cw; rh = cw / aspect; ox = 0; oy = (ch - rh) / 2;
+  }
+  overlayEl.style.left   = ox + 'px';
+  overlayEl.style.top    = oy + 'px';
+  overlayEl.style.width  = rw + 'px';
+  overlayEl.style.height = rh + 'px';
+}
+
+function updateAllOverlays() {
+  updateOverlay(
+    document.getElementById('video-start'),
+    document.getElementById('start-overlay'),
+    VIDEO_ASPECTS.start
+  );
+  updateOverlay(
+    document.getElementById('video-main'),
+    document.getElementById('main-overlay'),
+    VIDEO_ASPECTS.main
+  );
+}
+
+window.addEventListener('resize', updateAllOverlays);
+
+// ══════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════
+
+function fadeTransition(callback) {
+  fadeOverlay.classList.add('active');
+  setTimeout(() => {
+    callback();
+    setTimeout(() => {
+      fadeOverlay.classList.remove('active');
+    }, 100);
+  }, 600);
+}
+
+function showScreen(key) {
+  // Pause menu videos (not segment — that's handled separately)
+  videos.logo.pause();
+  videos.start.pause();
+  videos.main.pause();
+
+  // Hide all screens
+  Object.values(screens).forEach(s => s.classList.remove('active'));
+
+  // Show target
+  screens[key].classList.add('active');
+
+  // Update overlays after layout
+  requestAnimationFrame(updateAllOverlays);
+}
+
+function startMenuMusic() {
+  menuMusic.currentTime = 0;
+  menuMusic.play().catch(() => {});
+}
+
+function stopMenuMusic() {
+  menuMusic.pause();
+  menuMusic.currentTime = 0;
+}
+
+// ══════════════════════════════════
+//  SCREEN 0: INITIALIZE
+// ══════════════════════════════════
+
+document.getElementById('init-btn').addEventListener('click', () => {
+  fadeTransition(() => startLogo());
+});
+
+// ══════════════════════════════════
+//  SCREEN 1: LOGO
+// ══════════════════════════════════
+
+function startLogo() {
+  currentState = GameState.LOGO;
+  showScreen('logo');
+  videos.logo.currentTime = 0;
+  setTimeout(() => {
+    videos.logo.play().catch(() => {});
+  }, 150);
+}
+
+videos.logo.addEventListener('ended', () => {
+  fadeTransition(() => startMenu());
+});
+
+// ══════════════════════════════════
+//  SCREEN 2: START MENU
+// ══════════════════════════════════
+
+function startMenu() {
+  currentState = GameState.START;
+  showScreen('start');
+  videos.start.currentTime = 0;
+  videos.start.play().catch(() => {});
+  startMenuMusic();
+}
+
+document.getElementById('start-btn-zone').addEventListener('click', () => {
+  if (currentState !== GameState.START) return;
+  stopMenuMusic();
+  fadeTransition(() => mainMenu());
+});
+
+// ══════════════════════════════════
+//  SCREEN 3: MAIN MENU
+// ══════════════════════════════════
+
+function mainMenu() {
+  currentState = GameState.MAIN_MENU;
+  showScreen('main');
+  videos.main.currentTime = 0;
+  videos.main.play().catch(() => {});
+}
+
+document.querySelectorAll('.menu-hitbox').forEach(hitbox => {
+  hitbox.addEventListener('click', () => {
+    if (currentState !== GameState.MAIN_MENU) return;
+    const seg = hitbox.dataset.segment;
+    if (seg === 'career-advice') {
+      fadeTransition(() => startVisualNovel());
+    } else {
+      fadeTransition(() => playSegment(seg));
+    }
+  });
+});
+
+// ══════════════════════════════════
+//  SCREEN 4: VIDEO SEGMENT
+// ══════════════════════════════════
+
+let segLoadingInterval = null;
+
+function playSegment(id) {
+  currentState = GameState.SEGMENT;
+  const path = SEGMENT_VIDEOS[id];
+
+  if (!path) {
+    alert('Video "' + id + '" not found.\nAdd the .mp4 to the videos/ folder.\nReturning to menu.');
+    mainMenu();
+    return;
+  }
+
+  const loadingImg = SEGMENT_LOADING_SCREENS[id];
+  const segLoading = document.getElementById('segment-loading');
+  const segBar = document.getElementById('segment-loading-bar');
+
+  showScreen('segment');
+
+  // Set up the video
+  const segVideo = videos.segment;
+  segVideo.pause();
+  segVideo.src = path;
+  segVideo.load();
+
+  if (loadingImg) {
+    // Show loading screen
+    document.getElementById('segment-loading-img').src = loadingImg;
+    segLoading.classList.remove('fade-out');
+    segLoading.classList.add('active');
+    segBar.style.width = '0%';
+
+    // Animate the loading bar
+    let progress = 0;
+    segLoadingInterval = setInterval(() => {
+      if (progress < 90) {
+        progress += Math.random() * 6 + 3;
+        if (progress > 90) progress = 90;
+        segBar.style.width = progress + '%';
+      }
+    }, 200);
+
+    // When video is ready, finish bar and fade out loading screen, then play
+    function onReady() {
+      clearInterval(segLoadingInterval);
+      segBar.style.width = '100%';
+      setTimeout(() => {
+        segLoading.classList.add('fade-out');
+        setTimeout(() => {
+          segLoading.classList.remove('active');
+          segLoading.classList.remove('fade-out');
+        }, 800);
+        segVideo.play().catch(() => {});
+      }, 600);
+    }
+
+    segVideo.addEventListener('canplay', onReady, { once: true });
+    // Fallback: start after 4 seconds regardless
+    setTimeout(() => {
+      clearInterval(segLoadingInterval);
+      onReady();
+    }, 4000);
+
+  } else {
+    // No loading screen — play directly
+    segLoading.classList.remove('active');
+
+    function tryPlay() {
+      segVideo.play().catch(() => {});
+    }
+    segVideo.addEventListener('loadeddata', tryPlay, { once: true });
+    segVideo.addEventListener('canplay', tryPlay, { once: true });
+    setTimeout(tryPlay, 500);
+  }
+}
+
+videos.segment.addEventListener('ended', () => {
+  fadeTransition(() => mainMenu());
+});
+
+document.getElementById('return-to-menu-btn').addEventListener('click', () => {
+  if (currentState !== GameState.SEGMENT) return;
+  clearInterval(segLoadingInterval);
+  videos.segment.pause();
+  fadeTransition(() => mainMenu());
+});
+
+// ══════════════════════════════════
+//  SCREEN 5: VISUAL NOVEL (Ren'Py)
+// ══════════════════════════════════
+
+let vnLoadingInterval = null;
+
+function startVisualNovel() {
+  currentState = GameState.VISUAL_NOVEL;
+
+  // Reset and show loading screen
+  const vnLoading = document.getElementById('vn-loading-screen');
+  const vnBar = document.getElementById('vn-loading-bar');
+  vnLoading.classList.remove('fade-out');
+  vnLoading.style.display = 'flex';
+  vnBar.style.width = '0%';
+
+  showScreen('vn');
+
+  // Animate the loading bar
+  let progress = 0;
+  vnLoadingInterval = setInterval(() => {
+    if (progress < 90) {
+      progress += Math.random() * 8 + 2;
+      if (progress > 90) progress = 90;
+      vnBar.style.width = progress + '%';
+    }
+  }, 300);
+
+  // Load the Ren'Py game in iframe
+  const iframe = document.getElementById('renpy-iframe');
+  iframe.src = 'career-advice/index.html';
+
+  // When iframe loads, finish bar and fade out loading screen
+  iframe.onload = function() {
+    clearInterval(vnLoadingInterval);
+    vnBar.style.width = '100%';
+    setTimeout(() => {
+      vnLoading.classList.add('fade-out');
+      setTimeout(() => { vnLoading.style.display = 'none'; }, 800);
+    }, 1500);
+  };
+
+  // Fallback: fade out after 20 seconds
+  setTimeout(() => {
+    clearInterval(vnLoadingInterval);
+    vnBar.style.width = '100%';
+    vnLoading.classList.add('fade-out');
+    setTimeout(() => { vnLoading.style.display = 'none'; }, 800);
+  }, 20000);
+}
+
+document.getElementById('vn-return-btn').addEventListener('click', () => {
+  if (currentState !== GameState.VISUAL_NOVEL) return;
+  clearInterval(vnLoadingInterval);
+  document.getElementById('renpy-iframe').src = '';
+  fadeTransition(() => mainMenu());
+});
+
+// Listen for Ren'Py game completion
+window.addEventListener('message', (e) => {
+  if (e.data === 'renpy-game-complete') {
+    clearInterval(vnLoadingInterval);
+    document.getElementById('renpy-iframe').src = '';
+    fadeTransition(() => mainMenu());
+  }
+});
+
+// ══════════════════════════════════
+//  INITIALIZATION
+// ══════════════════════════════════
+
+function init() {
+  // Preload videos
+  videos.logo.load();
+  videos.start.load();
+  videos.main.load();
+
+  // Hide loading screen to reveal Initialize button
+  let started = false;
+  function go() {
+    if (started) return;
+    started = true;
+    document.body.classList.remove('loading');
+    loadingScreen.style.display = 'none';
+    currentState = GameState.INIT;
+  }
+
+  videos.logo.addEventListener('canplay', go, { once: true });
+  setTimeout(go, 2000); // Fallback
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
